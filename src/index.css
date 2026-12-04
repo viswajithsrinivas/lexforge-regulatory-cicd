@@ -47,3 +47,39 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #334155;
 }
+
+/* React Flow dark enterprise surface overrides */
+.react-flow__controls {
+  background: #0D1526;
+  border: 1px solid #1E293B;
+  border-radius: 6px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.react-flow__controls-button {
+  background: #0D1526;
+  color: #CBD5E1;
+  border-bottom: 1px solid #1E293B;
+}
+
+.react-flow__controls-button:hover {
+  background: #1E293B;
+  color: #F8FAFC;
+}
+
+.react-flow__controls-button svg {
+  fill: currentColor;
+}
+
+.react-flow__minimap {
+  background: #080D19;
+  border: 1px solid #1E293B;
+  border-radius: 6px;
+}
+
+.react-flow__attribution {
+  background: rgba(8, 13, 25, 0.85) !important;
+  color: #64748B !important;
+  font-size: 10px;
+}
+

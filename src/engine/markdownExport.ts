@@ -11,6 +11,12 @@ export function generateMarkdownExport(
   lines.push('');
   lines.push(`> **PERMANENT DISCLAIMER:** ${PERMANENT_DISCLAIMER}`);
   lines.push('');
+  if (run.isAmendmentSimulation) {
+    lines.push(
+      `> **HYPOTHETICAL AMENDMENT WARNING — SIMULATION, NOT ENACTED LAW:** This run evaluated a user-supplied hypothetical text amendment (${(run.amendedSectionIds || []).join(', ') || 'amended section'}). Original corpus text remains strictly unmodified.`
+    );
+    lines.push('');
+  }
   if (run.isSimulated || run.mode === 'demo') {
     lines.push(
       `> **SIMULATION NOTICE:** SIMULATED (deterministic demo). Scripted scenario outputs verified by deterministic Citation Firewall and Mandatory-Rights Guard against user-provided corpus text. Not AI research or independent formal legal verification.`

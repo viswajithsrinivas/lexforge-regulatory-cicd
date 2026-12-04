@@ -1,15 +1,21 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
   Database,
+  Download,
   ExternalLink,
   FileUp,
   RotateCcw,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import type { CorpusSection } from '../types/lexforge';
 import { normalizeText, splitCorpusByHeadings } from '../engine/normalizer';
+import {
+  parseCorpusFromJson,
+  serializeCorpusToJson,
+} from '../engine/storage';
 
 interface CorpusViewProps {
   corpus: CorpusSection[];
@@ -25,12 +31,15 @@ interface CorpusViewProps {
         | 'commencementStatus'
         | 'effectiveDate'
         | 'status'
-        | 'amendedFromOriginal'
+        | 'hypotheticalText'
+        | 'hypotheticalNormalizedText'
+        | 'amendmentInjectedAt'
         | 'isSimulatedAmendment'
       >
     >
   ) => void;
   onAddUserSections: (sections: CorpusSection[]) => void;
+  onImportCorpusSections: (sections: CorpusSection[]) => void;
   onDeleteUserSection: (id: string) => void;
 }
 
@@ -48,11 +57,17 @@ export function CorpusView({
   onLoadDemoCorpus,
   onUpdateSection,
   onAddUserSections,
+  onImportCorpusSections,
   onDeleteUserSection,
 }: CorpusViewProps) {
   const [activeSourceTab, setActiveSourceTab] = useState<'demo' | 'user'>('demo');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [compareId, setCompareId] = useState<string | null>(null);
+  const jsonFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [jsonStatus, setJsonStatus] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   // Inline editor state
   const [draftText, setDraftText] = useState('');
@@ -75,6 +90,52 @@ export function CorpusView({
   const demoSections = corpus.filter((s) => s.sourceType === 'demo');
   const userSections = corpus.filter((s) => s.sourceType === 'user');
   const displayedSections = activeSourceTab === 'demo' ? demoSections : userSections;
+
+  const handleExportJson = () => {
+    try {
+      const jsonText = serializeCorpusToJson(corpus);
+      const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lexforge-corpus-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setJsonStatus({
+        type: 'success',
+        message: `Exported ${corpus.length} corpus section(s) as JSON.`,
+      });
+    } catch {
+      setJsonStatus({
+        type: 'error',
+        message: 'Failed to export corpus JSON.',
+      });
+    }
+  };
+
+  const handleImportJsonFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    setJsonStatus(null);
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setJsonStatus({ type: 'error', message: 'JSON file exceeds 5 MB limit.' });
+      return;
+    }
+    const text = await file.text();
+    const result = parseCorpusFromJson(text);
+    if (!result.ok) {
+      setJsonStatus({ type: 'error', message: result.error });
+      return;
+    }
+    onImportCorpusSections(result.sections);
+    setJsonStatus({
+      type: 'success',
+      message: `Imported ${result.sections.length} section(s) from JSON and persisted to browser storage.`,
+    });
+  };
 
   const startEditing = (sec: CorpusSection) => {
     setEditingId(sec.id);
@@ -208,8 +269,47 @@ export function CorpusView({
             <Database className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Load Demo Corpus</span>
           </button>
+
+          <button
+            type="button"
+            onClick={handleExportJson}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-slate-700 bg-[#080D19] hover:border-blue-500 text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5 text-blue-400" aria-hidden="true" />
+            <span>Export corpus as JSON</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => jsonFileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-slate-700 bg-[#080D19] hover:border-violet-500 text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5 text-violet-400" aria-hidden="true" />
+            <span>Import corpus from JSON</span>
+          </button>
+          <input
+            ref={jsonFileInputRef}
+            type="file"
+            aria-label="Import corpus JSON file"
+            accept=".json,application/json"
+            onChange={handleImportJsonFile}
+            className="hidden"
+          />
         </div>
       </div>
+
+      {jsonStatus && (
+        <div
+          data-testid="corpus-json-status"
+          className={`p-3 rounded-lg border text-xs ${
+            jsonStatus.type === 'success'
+              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
+              : 'border-red-500/40 bg-red-500/10 text-red-200'
+          }`}
+        >
+          {jsonStatus.message}
+        </div>
+      )}
 
       {/* User Corpus Upload / Auto-Split Form */}
       {activeSourceTab === 'user' && (
@@ -460,7 +560,7 @@ export function CorpusView({
                       </span>
                       {sec.isSimulatedAmendment && (
                         <span className="font-mono px-1.5 py-0.5 rounded border border-fuchsia-500/40 text-fuchsia-300 bg-fuchsia-500/10 text-[11px]">
-                          SIMULATED AMENDMENT
+                          SIMULATION, NOT ENACTED LAW
                         </span>
                       )}
                       <span className="font-mono text-slate-400">{sec.id}</span>
@@ -522,21 +622,21 @@ export function CorpusView({
                       {isEditing ? 'Cancel Edit' : 'Paste / Edit Text & Dates'}
                     </button>
 
-                    {sec.isSimulatedAmendment && sec.amendedFromOriginal !== undefined && (
+                    {sec.isSimulatedAmendment && sec.hypotheticalText && (
                       <button
                         type="button"
                         onClick={() =>
                           onUpdateSection(sec.id, {
-                            originalText: sec.amendedFromOriginal!,
-                            normalizedText: normalizeText(sec.amendedFromOriginal!),
-                            amendedFromOriginal: undefined,
+                            hypotheticalText: undefined,
+                            hypotheticalNormalizedText: undefined,
+                            amendmentInjectedAt: undefined,
                             isSimulatedAmendment: false,
                           })
                         }
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded border border-amber-500/40 text-amber-300 hover:bg-amber-500/10 cursor-pointer"
                       >
                         <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                        <span>Revert Amendment</span>
+                        <span>Clear Hypothetical Amendment</span>
                       </button>
                     )}
 
@@ -658,17 +758,29 @@ export function CorpusView({
                 {isReady && !isEditing && (
                   <div
                     className={`grid gap-3 ${
-                      isComparing ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'
+                      isComparing || (sec.isSimulatedAmendment && sec.hypotheticalText)
+                        ? 'grid-cols-1 lg:grid-cols-2'
+                        : 'grid-cols-1'
                     }`}
                   >
                     <div>
                       <div className="text-[11px] font-mono text-slate-400 mb-1">
-                        ORIGINAL TEXT ({sec.originalText.length} chars — immutable)
+                        ORIGINAL TEXT ({sec.originalText.length} chars — immutable, never overwritten)
                       </div>
                       <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap font-mono text-xs leading-relaxed text-slate-200 bg-[#080D19] border border-slate-800 rounded p-3">
                         {sec.originalText}
                       </pre>
                     </div>
+                    {sec.isSimulatedAmendment && sec.hypotheticalText && (
+                      <div>
+                        <div className="text-[11px] font-mono text-fuchsia-300 mb-1">
+                          HYPOTHETICAL VERSION — SIMULATION, NOT ENACTED LAW ({sec.hypotheticalText.length} chars)
+                        </div>
+                        <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap font-mono text-xs leading-relaxed text-fuchsia-100 bg-fuchsia-950/15 border border-fuchsia-500/40 rounded p-3">
+                          {sec.hypotheticalText}
+                        </pre>
+                      </div>
+                    )}
                     {isComparing && (
                       <div>
                         <div className="text-[11px] font-mono text-violet-300 mb-1">

@@ -17,9 +17,32 @@ export interface CorpusSection {
   effectiveDate: string;
   sourceType: CorpusSourceType;
   status: CorpusSectionStatus;
-  amendedFromOriginal?: string;
+  /** Hypothetical modified statute text stored separately; originalText is NEVER overwritten. */
+  hypotheticalText?: string;
+  hypotheticalNormalizedText?: string;
+  amendmentInjectedAt?: string;
   isSimulatedAmendment?: boolean;
+  /** Execution-only transient baseline text used to identify changed clauses in a simulated run. */
+  baselineOriginalText?: string;
 }
+
+export interface SavedAmendmentRecord {
+  id: string;
+  sectionId: string;
+  sectionLabel: string;
+  hypotheticalText: string;
+  updatedAt: string;
+  label: 'SIMULATION, NOT ENACTED LAW';
+}
+
+export type ArchitectureComponentId =
+  | 'customer_database'
+  | 'regional_storage'
+  | 'transfer_gateway'
+  | 'research_access'
+  | 'encryption_service'
+  | 'audit_logging'
+  | 'deletion_retention';
 
 export interface CitationVerificationRecord {
   verified: boolean;
@@ -82,6 +105,7 @@ export interface ArchitectureControl {
   deadline_value: number | null;
   deadline_unit: 'minutes' | 'hours' | 'days' | null;
   cites: ArchitectureControlCitation[];
+  linked_components?: ArchitectureComponentId[];
 }
 
 export interface VerifiedArchitectureControl extends ArchitectureControl {
@@ -177,6 +201,8 @@ export interface ObligationItem {
   summary: string;
   section_id: string;
   exact_quote: string;
+  linked_processes?: string[];
+  linked_components?: ArchitectureComponentId[];
 }
 
 export interface RightsGuardCheckResult {
@@ -199,6 +225,9 @@ export interface PipelineRunOutput {
   mode: 'demo' | 'live';
   featureDescription: string;
   isSimulated: boolean;
+  /** True if executed against a hypothetical amendment (SIMULATION, NOT ENACTED LAW). */
+  isAmendmentSimulation?: boolean;
+  amendedSectionIds?: string[];
   featureAnalysis: FeatureAnalysisResult | null;
   retrievedSectionIds: string[];
   obligations: Array<ObligationItem & { verification: CitationVerificationRecord }>;
@@ -211,3 +240,166 @@ export interface PipelineRunOutput {
   totalRetries: number;
   completedAt: string;
 }
+
+export interface ConflictDiffChange {
+  conflict_id: string;
+  pairKey: string;
+  before: ConflictFinding;
+  after: ConflictFinding;
+  changes: string[];
+}
+
+export interface RewrittenControlDiff {
+  control_id: string;
+  right_id: string;
+  before: VerifiedArchitectureControl;
+  after: VerifiedArchitectureControl;
+  changes: string[];
+}
+
+export interface ChangedObligationDiff {
+  obligation_id: string;
+  section_id: string;
+  changeType: 'appeared' | 'disappeared' | 'modified';
+  before?: ObligationItem & { verification: CitationVerificationRecord };
+  after?: ObligationItem & { verification: CitationVerificationRecord };
+}
+
+export interface WordDiffToken {
+  type: 'unchanged' | 'removed' | 'added';
+  text: string;
+}
+
+export interface AmendmentDiff {
+  targetSectionId: string;
+  beforeOriginalText: string;
+  afterHypotheticalText: string;
+  statuteWordDiff: WordDiffToken[];
+  appearedConflicts: ConflictFinding[];
+  disappearedConflicts: ConflictFinding[];
+  changedConflicts: ConflictDiffChange[];
+  rewrittenControls: RewrittenControlDiff[];
+  addedControls: VerifiedArchitectureControl[];
+  removedControls: VerifiedArchitectureControl[];
+  changedObligations: ChangedObligationDiff[];
+  rightsGuardBefore: RightsGuardReport | null;
+  rightsGuardAfter: RightsGuardReport | null;
+  rightsGuardStatusChanged: boolean;
+}
+
+export interface AmendmentSimulationResult {
+  simulationId: string;
+  label: 'SIMULATION, NOT ENACTED LAW';
+  targetSectionId: string;
+  targetSectionLabel: string;
+  injectedAt: string;
+  beforeRun: PipelineRunOutput;
+  afterRun: PipelineRunOutput;
+  diff: AmendmentDiff;
+}
+
+export interface ShockwaveComponentState {
+  componentId: ArchitectureComponentId;
+  label: string;
+  role: string;
+  affected: boolean;
+  statusLabel: 'AFFECTED' | 'UNAFFECTED';
+  explanation: string;
+  linkedObligationIds: string[];
+  linkedConflictIds: string[];
+  linkedControlIds: string[];
+  beforeState: string;
+  afterState: string;
+}
+
+export interface ShockwaveEdgeState {
+  id: string;
+  source: ArchitectureComponentId;
+  target: ArchitectureComponentId;
+  label: string;
+  affected: boolean;
+  explanation: string;
+}
+
+export interface ShockwaveModification {
+  modificationId: string;
+  componentId: ArchitectureComponentId;
+  componentLabel: string;
+  priority: 'CRITICAL' | 'HIGH' | 'MEDIUM';
+  title: string;
+  rationale: string;
+  controlId: string | null;
+  citedSectionId: string | null;
+  citedQuote: string | null;
+}
+
+export interface RegeneratedVerificationTest {
+  testId: string;
+  componentId: ArchitectureComponentId;
+  componentLabel: string;
+  controlId: string | null;
+  title: string;
+  assertion: string;
+  expectedOutcome: string;
+  regeneratedReason: string;
+}
+
+export interface ShockwaveAnalysis {
+  hasSimulation: boolean;
+  simulationLabel: 'SIMULATION, NOT ENACTED LAW' | null;
+  targetSectionId: string | null;
+  targetSectionLabel: string | null;
+  components: ShockwaveComponentState[];
+  edges: ShockwaveEdgeState[];
+  affectedComponentIds: ArchitectureComponentId[];
+  suggestedModifications: ShockwaveModification[];
+  regeneratedTests: RegeneratedVerificationTest[];
+}
+
+export type LegalDnaNodeType =
+  | 'provision'
+  | 'obligation'
+  | 'business_process'
+  | 'software_component'
+  | 'technical_control'
+  | 'verification_test';
+
+export type LegalDnaEdgeRelation =
+  | 'establishes'
+  | 'applies to'
+  | 'uses'
+  | 'requires'
+  | 'is checked by';
+
+export interface LegalDnaNodeData {
+  id: string;
+  nodeType: LegalDnaNodeType;
+  title: string;
+  subtitle: string;
+  summary: string;
+  badge: string;
+  sectionId?: string;
+  exactQuote?: string;
+  charStart?: number | null;
+  charEnd?: number | null;
+  isSimulated?: boolean;
+  isAffectedByAmendment?: boolean;
+  metadata: Array<{ label: string; value: string }>;
+}
+
+export interface LegalDnaEdgeData {
+  id: string;
+  source: string;
+  target: string;
+  relation: LegalDnaEdgeRelation;
+  isSimulated?: boolean;
+  isAffectedByAmendment?: boolean;
+}
+
+export interface LegalDnaGraphData {
+  runId: string;
+  isAmendmentSimulation: boolean;
+  nodes: LegalDnaNodeData[];
+  edges: LegalDnaEdgeData[];
+}
+

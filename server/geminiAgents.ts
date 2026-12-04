@@ -169,6 +169,25 @@ export async function executeGeminiAgentStage(
               summary: { type: Type.STRING },
               section_id: { type: Type.STRING },
               exact_quote: { type: Type.STRING },
+              linked_processes: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
+              linked_components: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.STRING,
+                  enum: [
+                    'customer_database',
+                    'regional_storage',
+                    'transfer_gateway',
+                    'research_access',
+                    'encryption_service',
+                    'audit_logging',
+                    'deletion_retention',
+                  ],
+                },
+              },
             },
             required: [
               'obligation_id',
@@ -278,6 +297,21 @@ export async function executeGeminiAgentStage(
                     exact_quote: { type: Type.STRING },
                   },
                   required: ['section_id', 'exact_quote'],
+                },
+              },
+              linked_components: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.STRING,
+                  enum: [
+                    'customer_database',
+                    'regional_storage',
+                    'transfer_gateway',
+                    'research_access',
+                    'encryption_service',
+                    'audit_logging',
+                    'deletion_retention',
+                  ],
                 },
               },
             },

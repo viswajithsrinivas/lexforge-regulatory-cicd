@@ -127,6 +127,41 @@ export function extractDeadlineFromQuote(quote: string): ParsedDeadline | null {
   };
 }
 
+/**
+ * Extracts all numeric statutory deadlines appearing in arbitrary statute text.
+ */
+export function extractAllDeadlinesFromText(text: string): ParsedDeadline[] {
+  if (!text || !text.trim()) return [];
+  const normalized = normalizeText(text);
+  const regex = /\b(\d+(?:\.\d+)?)\s+(minute|minutes|hour|hours|day|days)\b/g;
+  const results: ParsedDeadline[] = [];
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(normalized)) !== null) {
+    const value = Number(match[1]);
+    if (!Number.isFinite(value) || value <= 0) continue;
+    const unitRaw = match[2];
+    let unit: 'minutes' | 'hours' | 'days' = 'hours';
+    let hoursEquivalent = value;
+    if (unitRaw.startsWith('minute')) {
+      unit = 'minutes';
+      hoursEquivalent = value / 60;
+    } else if (unitRaw.startsWith('hour')) {
+      unit = 'hours';
+      hoursEquivalent = value;
+    } else if (unitRaw.startsWith('day')) {
+      unit = 'days';
+      hoursEquivalent = value * 24;
+    }
+    results.push({
+      raw: `${value} ${unit}`,
+      value,
+      unit,
+      hoursEquivalent,
+    });
+  }
+  return results;
+}
+
 export function convertDeadlineToHours(
   value: number | null,
   unit: 'minutes' | 'hours' | 'days' | null

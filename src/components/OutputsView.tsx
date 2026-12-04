@@ -98,6 +98,14 @@ export function OutputsView({
                 Live Gemini Verified Run
               </span>
             )}
+            {runOutput.isAmendmentSimulation && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono px-2 py-0.5 rounded border border-fuchsia-500/50 bg-fuchsia-950/35 text-fuchsia-200 font-semibold">
+                  SIMULATION, NOT ENACTED LAW
+                </span>
+              </>
+            )}
           </div>
           <p className="text-xs text-slate-400">
             All findings below passed the deterministic Citation Firewall. Blocked claims are never shown here.
@@ -257,7 +265,13 @@ export function OutputsView({
                                   Clause A Source: {row.clause_a.clause_label} ({row.clause_a.section_id})
                                 </div>
                                 <HighlightedStatuteText
-                                  originalText={secA?.originalText || ''}
+                                  originalText={
+                                    runOutput.isAmendmentSimulation &&
+                                    secA?.isSimulatedAmendment &&
+                                    secA.hypotheticalText
+                                      ? secA.hypotheticalText
+                                      : secA?.originalText || ''
+                                  }
                                   highlights={
                                     row.verified_citations[0]
                                       ? [
@@ -275,7 +289,13 @@ export function OutputsView({
                                   Clause B Source: {row.clause_b.clause_label} ({row.clause_b.section_id})
                                 </div>
                                 <HighlightedStatuteText
-                                  originalText={secB?.originalText || ''}
+                                  originalText={
+                                    runOutput.isAmendmentSimulation &&
+                                    secB?.isSimulatedAmendment &&
+                                    secB.hypotheticalText
+                                      ? secB.hypotheticalText
+                                      : secB?.originalText || ''
+                                  }
                                   highlights={
                                     row.verified_citations[1]
                                       ? [

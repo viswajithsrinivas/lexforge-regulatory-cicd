@@ -14,6 +14,7 @@ import {
 import { DEMO_SCENARIO_PROMPT } from '../data/demoCorpus';
 import { checkCorpusReadiness } from '../engine/demoRunner';
 import type {
+  AmendmentSimulationResult,
   BlockedClaim,
   CorpusSection,
   PipelineLogEntry,
@@ -22,6 +23,7 @@ import type {
   PipelineStageStatus,
   RightRegistryEntry,
 } from '../types/lexforge';
+import { AmendmentDiffPanel } from './AmendmentDiffPanel';
 
 interface PipelineViewProps {
   mode: 'demo' | 'live';
@@ -36,13 +38,19 @@ interface PipelineViewProps {
   isRunning: boolean;
   pipelineError: { message: string; suggestDemoMode?: boolean } | null;
   lastRunOutput: PipelineRunOutput | null;
+  amendmentSimulation: AmendmentSimulationResult | null;
   onRunPipeline: (opts: {
     injectFakeCitation: boolean;
     simulateRightsFailure: boolean;
   }) => Promise<void>;
-  onApplySimulatedAmendment: (sectionId: string, amendmentClause: string) => void;
+  onInjectAmendmentAndRerun: (
+    sectionId: string,
+    hypotheticalText: string
+  ) => Promise<void>;
   onRevertSimulatedAmendment: (sectionId: string) => void;
-  onNavigateTab: (tab: 'corpus' | 'rights' | 'outputs' | 'evidence') => void;
+  onNavigateTab: (
+    tab: 'corpus' | 'rights' | 'outputs' | 'shockwave' | 'dna' | 'evidence'
+  ) => void;
 }
 
 function getStageStatusDisplay(status: PipelineStageStatus): {
@@ -97,8 +105,9 @@ export function PipelineView({
   isRunning,
   pipelineError,
   lastRunOutput,
+  amendmentSimulation,
   onRunPipeline,
-  onApplySimulatedAmendment,
+  onInjectAmendmentAndRerun,
   onRevertSimulatedAmendment,
   onNavigateTab,
 }: PipelineViewProps) {
@@ -106,16 +115,30 @@ export function PipelineView({
   const [simulateRightsFailure, setSimulateRightsFailure] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  // Simulated Amendment Injector state
+  // Inject Amendment panel state
   const readySections = corpus.filter(
     (s) => s.status === 'READY' && s.originalText.trim().length > 0
   );
   const [amendSectionId, setAmendSectionId] = useState<string>(
     readySections[0]?.id || ''
   );
-  const [amendmentText, setAmendmentText] = useState(
-    'Amendment Clause: All cross-border transfers of anonymised or pseudonymised healthcare datasets require prior algorithmic re-identification risk certification and local Indian audit log retention for 5 years.'
-  );
+  const selectedAmendSection =
+    readySections.find((s) => s.id === amendSectionId) || readySections[0];
+
+  const [amendmentTextDraft, setAmendmentTextDraft] = useState<string>('');
+
+  const defaultHypotheticalForSection = (sec: CorpusSection | undefined): string => {
+    if (!sec) return '';
+    if (sec.hypotheticalText && sec.hypotheticalText.trim().length > 0) {
+      return sec.hypotheticalText;
+    }
+    return sec.originalText;
+  };
+
+  const effectiveAmendmentDraft =
+    amendmentTextDraft.trim().length > 0
+      ? amendmentTextDraft
+      : defaultHypotheticalForSection(selectedAmendSection);
 
   const readiness = checkCorpusReadiness(corpus);
   const validRightsCount = rightsRegistry.filter(
@@ -148,9 +171,6 @@ export function PipelineView({
       simulateRightsFailure: false,
     });
   };
-
-  const selectedAmendSection =
-    readySections.find((s) => s.id === amendSectionId) || readySections[0];
 
   return (
     <div className="space-y-6">
@@ -500,86 +520,151 @@ export function PipelineView({
         </div>
       )}
 
-      {/* Simulated Amendment Injector */}
+      {/* Inject Amendment Panel (SIMULATION, NOT ENACTED LAW) */}
       {readySections.length > 0 && (
-        <div className="bg-[#0D1526] border border-slate-800 rounded-lg p-4 space-y-3">
+        <div
+          data-testid="inject-amendment-panel"
+          className="bg-[#0D1526] border border-fuchsia-500/40 rounded-lg p-4 space-y-4"
+        >
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-100">
-                Simulated Regulatory Amendment Injector
-              </h2>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-fuchsia-600/30 border border-fuchsia-400/50 text-fuchsia-100">
+                  SIMULATION, NOT ENACTED LAW
+                </span>
+                <h2 className="text-sm font-semibold text-slate-100">
+                  Inject Amendment
+                </h2>
+              </div>
               <p className="text-xs text-slate-400">
-                Append a simulated amendment to any populated section, then re-run the pipeline to evaluate how conflicts and controls shift.
+                Select a corpus section, review its immutable original text, and paste a hypothetical modified version. Stored separately without overwriting the original, then re-runs the pipeline with full Citation Firewall verification.
               </p>
             </div>
             {selectedAmendSection?.isSimulatedAmendment && (
               <button
                 type="button"
-                onClick={() => onRevertSimulatedAmendment(selectedAmendSection.id)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded border border-amber-500/40 text-amber-300 hover:bg-amber-500/10 cursor-pointer whitespace-nowrap"
+                disabled={isRunning}
+                onClick={() => {
+                  onRevertSimulatedAmendment(selectedAmendSection.id);
+                  setAmendmentTextDraft('');
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded border border-amber-500/40 text-amber-300 hover:bg-amber-500/10 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Revert Amendment</span>
+                <span>Clear Hypothetical Amendment</span>
               </button>
             )}
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-            <div>
-              <label
-                htmlFor="amend-section-select"
-                className="block text-xs font-medium text-slate-300 mb-1"
-              >
-                Target Populated Section
-              </label>
-              <select
-                id="amend-section-select"
-                value={selectedAmendSection?.id || ''}
-                onChange={(e) => setAmendSectionId(e.target.value)}
-                className="w-full px-3 py-2 text-xs bg-[#080D19] border border-slate-700 rounded text-slate-100 focus:outline-none focus:border-blue-500"
-              >
-                {readySections.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.framework} · {s.sectionRef}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div>
+            <label
+              htmlFor="amend-section-select"
+              className="block text-xs font-medium text-slate-300 mb-1"
+            >
+              Target Populated Corpus Section
+            </label>
+            <select
+              id="amend-section-select"
+              value={selectedAmendSection?.id || ''}
+              onChange={(e) => {
+                const nextSec = readySections.find((s) => s.id === e.target.value);
+                setAmendSectionId(e.target.value);
+                setAmendmentTextDraft(defaultHypotheticalForSection(nextSec));
+              }}
+              className="w-full sm:max-w-md px-3 py-2 text-xs bg-[#080D19] border border-slate-700 rounded text-slate-100 focus:outline-none focus:border-fuchsia-500"
+            >
+              {readySections.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.framework} · {s.sectionRef} ({s.id})
+                </option>
+              ))}
+            </select>
+          </div>
 
-            <div className="lg:col-span-2">
-              <label
-                htmlFor="amend-text-input"
-                className="block text-xs font-medium text-slate-300 mb-1"
-              >
-                Simulated Amendment Text (clearly labelled SIMULATED AMENDMENT)
-              </label>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  id="amend-text-input"
-                  type="text"
-                  value={amendmentText}
-                  onChange={(e) => setAmendmentText(e.target.value)}
-                  className="flex-1 px-3 py-2 text-xs font-mono bg-[#080D19] border border-slate-700 rounded text-slate-100 focus:outline-none focus:border-blue-500"
-                />
-                <button
-                  type="button"
-                  disabled={!selectedAmendSection || !amendmentText.trim()}
-                  onClick={() => {
-                    if (selectedAmendSection && amendmentText.trim()) {
-                      onApplySimulatedAmendment(
-                        selectedAmendSection.id,
-                        amendmentText.trim()
-                      );
-                    }
-                  }}
-                  className="px-3.5 py-2 text-xs font-medium rounded bg-fuchsia-600/80 hover:bg-fuchsia-600 text-white whitespace-nowrap shrink-0 cursor-pointer"
+          {selectedAmendSection && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-slate-300">
+                    Original Statute Text (Immutable — Never Overwritten)
+                  </span>
+                  <span className="font-mono text-[11px] text-slate-400">
+                    {selectedAmendSection.originalText.length} chars
+                  </span>
+                </div>
+                <pre
+                  data-testid="amend-original-text"
+                  className="h-44 overflow-y-auto whitespace-pre-wrap font-mono text-xs leading-relaxed text-slate-200 bg-[#080D19] border border-slate-800 rounded p-3"
                 >
-                  Apply Simulated Amendment
-                </button>
+                  {selectedAmendSection.originalText}
+                </pre>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <label
+                    htmlFor="amend-text-input"
+                    className="font-medium text-fuchsia-200"
+                  >
+                    Modified Hypothetical Version (SIMULATION, NOT ENACTED LAW)
+                  </label>
+                  <span className="font-mono text-[11px] text-fuchsia-300">
+                    Stored separately
+                  </span>
+                </div>
+                <textarea
+                  id="amend-text-input"
+                  rows={7}
+                  value={effectiveAmendmentDraft}
+                  onChange={(e) => setAmendmentTextDraft(e.target.value)}
+                  placeholder="Paste or edit the hypothetical modified statute text..."
+                  className="w-full h-44 px-3 py-2 text-xs font-mono leading-relaxed bg-[#080D19] border border-fuchsia-500/45 rounded text-fuchsia-50 focus:outline-none focus:border-fuchsia-400"
+                />
               </div>
             </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <span className="text-[11px] font-mono text-fuchsia-300">
+              Labelled SIMULATION, NOT ENACTED LAW across all diffs, Shockwave, DNA Graph, and exports.
+            </span>
+            <button
+              type="button"
+              disabled={
+                isRunning ||
+                !selectedAmendSection ||
+                !effectiveAmendmentDraft.trim()
+              }
+              onClick={async () => {
+                if (selectedAmendSection && effectiveAmendmentDraft.trim()) {
+                  await onInjectAmendmentAndRerun(
+                    selectedAmendSection.id,
+                    effectiveAmendmentDraft.trim()
+                  );
+                }
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-md bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-50 text-white whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {isRunning ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Play className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>
+                {isRunning ? 'Running simulation...' : 'Run simulation'}
+              </span>
+            </button>
           </div>
         </div>
+      )}
+
+      {/* Before / After Amendment Diff View */}
+      {amendmentSimulation && (
+        <AmendmentDiffPanel
+          simulation={amendmentSimulation}
+          onNavigateShockwave={() => onNavigateTab('shockwave')}
+          onNavigateDna={() => onNavigateTab('dna')}
+        />
       )}
 
       {/* Live Scrolling Execution Log */}

@@ -15,6 +15,7 @@ import type {
   RightsGuardReport,
   VerifiedClaim,
 } from '../types/lexforge';
+import { resolveCorpusForExecution } from './amendmentDiff';
 import { auditClaimsBatch, verifyCitationById } from './citationFirewall';
 import {
   buildDemoArchitectureControls,
@@ -23,7 +24,10 @@ import {
   buildDemoObligationClaims,
   checkCorpusReadiness,
 } from './demoRunner';
-import { evaluateArchitectureAgainstRights } from './rightsGuard';
+import {
+  evaluateArchitectureAgainstRights,
+  evaluateRightsWeakeningUnderAmendments,
+} from './rightsGuard';
 
 const VALID_CLASSIFICATIONS = new Set<ConflictClassification>([
   'Direct conflict',
@@ -139,6 +143,7 @@ export interface RunPipelineOptions {
   rightsRegistry: RightRegistryEntry[];
   injectFakeCitation?: boolean;
   simulateRightsFailure?: boolean;
+  useHypotheticalAmendments?: boolean;
   callbacks: PipelineCallbacks;
 }
 
@@ -176,12 +181,33 @@ export async function runSixStagePipeline(
   const {
     mode,
     featureDescription,
-    corpus,
-    rightsRegistry,
+    corpus: rawCorpus,
+    rightsRegistry: rawRightsRegistry,
     injectFakeCitation = false,
     simulateRightsFailure = false,
+    useHypotheticalAmendments = false,
     callbacks,
   } = options;
+
+  const baselineCorpus = resolveCorpusForExecution(rawCorpus, false);
+  const corpus = resolveCorpusForExecution(rawCorpus, useHypotheticalAmendments);
+  const weakeningEval = useHypotheticalAmendments
+    ? evaluateRightsWeakeningUnderAmendments(
+        rawRightsRegistry,
+        baselineCorpus,
+        corpus
+      )
+    : {
+        effectiveRights: rawRightsRegistry,
+        weakeningViolations: new Map<string, string[]>(),
+      };
+  const rightsRegistry = weakeningEval.effectiveRights;
+  const weakeningViolations = weakeningEval.weakeningViolations;
+  const amendedSectionIds = corpus
+    .filter((s) => s.isSimulatedAmendment)
+    .map((s) => s.id);
+  const isAmendmentSimulation =
+    useHypotheticalAmendments && amendedSectionIds.length > 0;
 
   const isSimulated = mode === 'demo';
   const runId = `RUN-${Date.now().toString(36).toUpperCase()}`;
@@ -801,7 +827,7 @@ export async function runSixStagePipeline(
   );
 
   const validRightsInput = rightsRegistry
-    .filter((r) => r.verification.verified)
+    .filter((r) => r.verification.verified || weakeningViolations.has(r.right_id))
     .map((r) => ({
       right_id: r.right_id,
       label: r.label,
@@ -816,7 +842,8 @@ export async function runSixStagePipeline(
     [],
     rightsRegistry,
     corpus,
-    0
+    0,
+    weakeningViolations
   );
   let lastControls: ArchitectureControl[] = [];
 
@@ -848,6 +875,7 @@ export async function runSixStagePipeline(
           {
             simulateViolation: simulateRightsFailure,
             revisionAttempt: attempt,
+            weakeningViolations,
           }
         );
         emitLog(
@@ -882,7 +910,8 @@ export async function runSixStagePipeline(
         lastControls,
         rightsRegistry,
         corpus,
-        attempt
+        attempt,
+        weakeningViolations
       );
 
       for (const r of guardEval.report.results) {
@@ -895,7 +924,7 @@ export async function runSixStagePipeline(
         );
       }
 
-      if (guardEval.report.passed) {
+      if (guardEval.report.passed || weakeningViolations.size > 0) {
         break;
       }
     }
@@ -1005,6 +1034,8 @@ export async function runSixStagePipeline(
     mode,
     featureDescription,
     isSimulated,
+    isAmendmentSimulation,
+    amendedSectionIds,
     featureAnalysis,
     retrievedSectionIds,
     obligations: verifiedObligations,

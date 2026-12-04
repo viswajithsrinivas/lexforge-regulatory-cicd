@@ -14,12 +14,14 @@ interface EvidenceViewProps {
   corpus: CorpusSection[];
   verifiedClaims: VerifiedClaim[];
   blockedClaims: BlockedClaim[];
+  isAmendmentSimulation?: boolean;
 }
 
 export function EvidenceView({
   corpus,
   verifiedClaims,
   blockedClaims,
+  isAmendmentSimulation = false,
 }: EvidenceViewProps) {
   const readySections = corpus.filter(
     (s) => s.status === 'READY' && s.originalText.trim().length > 0
@@ -35,6 +37,15 @@ export function EvidenceView({
     ? verifiedClaims.filter((vc) => vc.section_id === activeSection.id)
     : [];
 
+  const showingHypothetical = Boolean(
+    isAmendmentSimulation &&
+      activeSection?.isSimulatedAmendment &&
+      activeSection.hypotheticalText
+  );
+  const displayedStatuteText = showingHypothetical
+    ? activeSection!.hypotheticalText!
+    : activeSection?.originalText || '';
+
   return (
     <div className="space-y-6">
       {/* Statute Evidence Highlighter */}
@@ -42,7 +53,7 @@ export function EvidenceView({
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold text-slate-100">
-              Verified Quote Highlighter (Original Unmodified Statute Text)
+              Verified Quote Highlighter ({showingHypothetical ? 'Hypothetical Amendment Text' : 'Original Unmodified Statute Text'})
             </h2>
             <p className="text-xs text-slate-400">
               Inspect exact character offsets verified by the deterministic Citation Firewall inside each corpus section.
@@ -84,6 +95,14 @@ export function EvidenceView({
                 Source:{' '}
                 {activeSection.sourceType === 'demo' ? 'Demo Corpus' : 'User Corpus'}
               </span>
+              {showingHypothetical && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono px-1.5 py-0.5 rounded border border-fuchsia-500/50 bg-fuchsia-950/35 text-fuchsia-200">
+                    SIMULATION, NOT ENACTED LAW
+                  </span>
+                </>
+              )}
               <span aria-hidden="true">·</span>
               <span className="font-mono">
                 {sectionVerifiedClaims.length} verified citation(s)
@@ -91,7 +110,7 @@ export function EvidenceView({
             </div>
 
             <HighlightedStatuteText
-              originalText={activeSection.originalText}
+              originalText={displayedStatuteText}
               highlights={sectionVerifiedClaims.map((vc) =>
                 verificationSpanFromRecord(vc.verification, vc.agentStage)
               )}

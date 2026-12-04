@@ -2,6 +2,8 @@ import {
   Activity,
   BookOpen,
   FileSearch,
+  GitBranch,
+  Radar,
   Scale,
   TableProperties,
 } from 'lucide-react';
@@ -11,6 +13,8 @@ export type WorkspaceTab =
   | 'corpus'
   | 'rights'
   | 'outputs'
+  | 'shockwave'
+  | 'dna'
   | 'evidence';
 
 interface SidebarProps {
@@ -22,6 +26,9 @@ interface SidebarProps {
   totalRightsCount: number;
   blockedCount: number;
   conflictCount: number;
+  shockwaveAffectedCount: number;
+  dnaNodeCount: number;
+  hasAmendmentSimulation: boolean;
 }
 
 const NAV_ITEMS: Array<{
@@ -33,6 +40,8 @@ const NAV_ITEMS: Array<{
   { id: 'corpus', label: 'Regulatory Corpus', icon: BookOpen },
   { id: 'rights', label: 'Rights Registry', icon: Scale },
   { id: 'outputs', label: 'Conflict Matrix & Spec', icon: TableProperties },
+  { id: 'shockwave', label: 'Regulatory Shockwave', icon: Radar },
+  { id: 'dna', label: 'Legal DNA Graph', icon: GitBranch },
   { id: 'evidence', label: 'Evidence & Blocked', icon: FileSearch },
 ];
 
@@ -45,6 +54,9 @@ export function Sidebar({
   totalRightsCount,
   blockedCount,
   conflictCount,
+  shockwaveAffectedCount,
+  dnaNodeCount,
+  hasAmendmentSimulation,
 }: SidebarProps) {
   const getCountText = (id: WorkspaceTab): string => {
     switch (id) {
@@ -54,6 +66,10 @@ export function Sidebar({
         return `${validRightsCount}/${totalRightsCount}`;
       case 'outputs':
         return `${conflictCount}`;
+      case 'shockwave':
+        return hasAmendmentSimulation ? `${shockwaveAffectedCount}/7` : '7';
+      case 'dna':
+        return `${dnaNodeCount}`;
       case 'evidence':
         return `${blockedCount}`;
       default:
@@ -101,7 +117,9 @@ export function Sidebar({
                   className={`font-mono text-[11px] tabular-nums ${
                     item.id === 'evidence' && blockedCount > 0
                       ? 'text-red-400 font-semibold'
-                      : 'text-slate-400'
+                      : item.id === 'shockwave' && hasAmendmentSimulation && shockwaveAffectedCount > 0
+                        ? 'text-red-400 font-semibold'
+                        : 'text-slate-400'
                   }`}
                 >
                   {countText}
@@ -111,6 +129,17 @@ export function Sidebar({
           );
         })}
       </nav>
+
+      {hasAmendmentSimulation && (
+        <div className="hidden lg:block mx-3 my-2 p-2.5 rounded border border-fuchsia-500/40 bg-fuchsia-950/25 text-[11px] space-y-1">
+          <div className="font-mono font-semibold text-fuchsia-200">
+            SIMULATION, NOT ENACTED LAW
+          </div>
+          <div className="text-fuchsia-200/80 leading-snug">
+            Hypothetical amendment active. Original corpus text remains unmodified.
+          </div>
+        </div>
+      )}
 
       <div className="hidden lg:block mt-auto p-4 border-t border-slate-800/80 text-[11px] text-slate-400 space-y-1.5">
         <div className="font-medium text-slate-300">Verification Guarantees</div>
