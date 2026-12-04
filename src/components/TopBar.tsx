@@ -86,6 +86,8 @@ export function TopBar({
 
         <div
           data-testid="firewall-counters"
+          aria-live="polite"
+          aria-label="Citation firewall counters"
           className="font-mono text-xs tabular-nums px-3 py-1.5 rounded-md bg-[#080D19] border border-slate-800 flex items-center gap-2.5 whitespace-nowrap shrink-0"
         >
           <span className="text-emerald-400">
@@ -108,6 +110,7 @@ export function TopBar({
         >
           <button
             type="button"
+            aria-pressed={mode === 'demo'}
             onClick={() => onModeChange('demo')}
             className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'demo'
@@ -119,6 +122,7 @@ export function TopBar({
           </button>
           <button
             type="button"
+            aria-pressed={mode === 'live'}
             onClick={() => onModeChange('live')}
             className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               mode === 'live'

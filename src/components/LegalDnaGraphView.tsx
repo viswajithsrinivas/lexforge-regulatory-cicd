@@ -479,6 +479,7 @@ export function LegalDnaGraphView({
                     <button
                       key={cn.id}
                       type="button"
+                      aria-current={cn.id === selectedNode.id ? 'true' : undefined}
                       onClick={() => setSelectedNodeId(cn.id)}
                       className={`w-full text-left px-2 py-1.5 rounded border text-[11px] cursor-pointer transition-colors ${
                         cn.id === selectedNode.id

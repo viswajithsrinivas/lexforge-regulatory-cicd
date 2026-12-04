@@ -37,14 +37,13 @@ export function EvidenceView({
     ? verifiedClaims.filter((vc) => vc.section_id === activeSection.id)
     : [];
 
-  const showingHypothetical = Boolean(
-    isAmendmentSimulation &&
-      activeSection?.isSimulatedAmendment &&
-      activeSection.hypotheticalText
-  );
-  const displayedStatuteText = showingHypothetical
-    ? activeSection!.hypotheticalText!
-    : activeSection?.originalText || '';
+  const hypotheticalText =
+    isAmendmentSimulation && activeSection?.isSimulatedAmendment
+      ? activeSection.hypotheticalText
+      : undefined;
+  const showingHypothetical = Boolean(hypotheticalText);
+  const displayedStatuteText =
+    hypotheticalText ?? activeSection?.originalText ?? '';
 
   return (
     <div className="space-y-6">
@@ -121,10 +120,10 @@ export function EvidenceView({
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[#080D19] text-slate-400 border-b border-slate-800">
                     <tr>
-                      <th className="py-2 px-3 font-medium">Stage</th>
-                      <th className="py-2 px-3 font-medium">Char Offset</th>
-                      <th className="py-2 px-3 font-medium">Verified Quote</th>
-                      <th className="py-2 px-3 font-medium">Claim Summary</th>
+                      <th scope="col" className="py-2 px-3 font-medium">Stage</th>
+                      <th scope="col" className="py-2 px-3 font-medium">Char Offset</th>
+                      <th scope="col" className="py-2 px-3 font-medium">Verified Quote</th>
+                      <th scope="col" className="py-2 px-3 font-medium">Claim Summary</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/80">
@@ -179,11 +178,11 @@ export function EvidenceView({
             <table className="w-full text-left text-xs">
               <thead className="bg-red-950/30 text-red-200 border-b border-red-500/30">
                 <tr>
-                  <th className="py-2 px-3 font-medium">Status</th>
-                  <th className="py-2 px-3 font-medium">Stage</th>
-                  <th className="py-2 px-3 font-medium">Target Section</th>
-                  <th className="py-2 px-3 font-medium">Rejected Quote</th>
-                  <th className="py-2 px-3 font-medium">Firewall Failure Reason</th>
+                  <th scope="col" className="py-2 px-3 font-medium">Status</th>
+                  <th scope="col" className="py-2 px-3 font-medium">Stage</th>
+                  <th scope="col" className="py-2 px-3 font-medium">Target Section</th>
+                  <th scope="col" className="py-2 px-3 font-medium">Rejected Quote</th>
+                  <th scope="col" className="py-2 px-3 font-medium">Firewall Failure Reason</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-red-500/20 bg-red-950/10">

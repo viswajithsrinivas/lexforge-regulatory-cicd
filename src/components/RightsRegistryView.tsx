@@ -228,6 +228,7 @@ export function RightsRegistryView({
                   {linkedSection && linkedSection.status === 'READY' && (
                     <button
                       type="button"
+                      aria-expanded={isPickerOpen}
                       onClick={() =>
                         setPickerRightId(isPickerOpen ? null : entry.right_id)
                       }
@@ -394,7 +395,10 @@ export function RightsRegistryView({
           />
         </div>
         {formError && (
-          <div className="p-2 rounded border border-red-500/40 bg-red-500/10 text-xs text-red-300">
+          <div
+            role="alert"
+            className="p-2 rounded border border-red-500/40 bg-red-500/10 text-xs text-red-300"
+          >
             {formError}
           </div>
         )}

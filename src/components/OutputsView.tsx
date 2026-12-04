@@ -115,6 +115,7 @@ export function OutputsView({
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
+            aria-expanded={showMarkdownPreview}
             onClick={() => setShowMarkdownPreview((v) => !v)}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded border border-slate-700 bg-[#080D19] hover:border-slate-500 text-slate-200 cursor-pointer whitespace-nowrap"
           >
@@ -171,15 +172,15 @@ export function OutputsView({
             <table className="w-full min-w-[1180px] text-left text-xs border-collapse">
               <thead className="bg-[#080D19] text-slate-400 border-b border-slate-800">
                 <tr>
-                  <th className="py-2.5 pl-3 pr-2 font-medium w-10" aria-label="Expand row" />
-                  <th className="py-2.5 px-3 font-medium min-w-[140px]">Clause A</th>
-                  <th className="py-2.5 px-3 font-medium min-w-[140px]">Clause B</th>
-                  <th className="py-2.5 px-3 font-medium min-w-[130px]">Jurisdictions</th>
-                  <th className="py-2.5 px-3 font-medium min-w-[240px]">Exact Verified Quotes</th>
-                  <th className="py-2.5 px-3 font-medium min-w-[210px]">Why They Conflict</th>
-                  <th className="py-2.5 px-3 font-medium min-w-[125px]">Classification</th>
-                  <th className="py-2.5 px-3 font-medium min-w-[210px]">Technical Workaround</th>
-                  <th className="py-2.5 pl-3 pr-5 font-medium min-w-[100px]">Status</th>
+                  <th scope="col" className="py-2.5 pl-3 pr-2 font-medium w-10" aria-label="Expand row" />
+                  <th scope="col" className="py-2.5 px-3 font-medium min-w-[140px]">Clause A</th>
+                  <th scope="col" className="py-2.5 px-3 font-medium min-w-[140px]">Clause B</th>
+                  <th scope="col" className="py-2.5 px-3 font-medium min-w-[130px]">Jurisdictions</th>
+                  <th scope="col" className="py-2.5 px-3 font-medium min-w-[240px]">Exact Verified Quotes</th>
+                  <th scope="col" className="py-2.5 px-3 font-medium min-w-[210px]">Why They Conflict</th>
+                  <th scope="col" className="py-2.5 px-3 font-medium min-w-[125px]">Classification</th>
+                  <th scope="col" className="py-2.5 px-3 font-medium min-w-[210px]">Technical Workaround</th>
+                  <th scope="col" className="py-2.5 pl-3 pr-5 font-medium min-w-[100px]">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/80">

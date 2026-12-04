@@ -418,6 +418,28 @@ export function buildShockwaveAnalysis(
     }
   }
 
+  const formatComponentStateSummary = (
+    ctrls: ArchitectureControl[],
+    obs: ObligationItem[],
+    fallback: string
+  ): string => {
+    if (ctrls.length > 0) {
+      return ctrls
+        .map(
+          (c) =>
+            `${c.control_id} (${c.control_type}${
+              c.deadline_value && c.deadline_unit
+                ? `, ${c.deadline_value} ${c.deadline_unit}`
+                : ''
+            })`
+        )
+        .join('; ');
+    }
+    return obs.length > 0
+      ? `Governed by ${obs.map((o) => o.obligation_id).join(', ')}`
+      : fallback;
+  };
+
   const components: ShockwaveComponentState[] =
     CANONICAL_ARCHITECTURE_COMPONENTS.map((comp) => {
       const isAffected = affectedSet.has(comp.id);
@@ -439,37 +461,17 @@ export function buildShockwaveAnalysis(
         componentControls.get(comp.id)!.add(c.control_id);
       }
 
-      const beforeSummary =
-        beforeCtrls.length > 0
-          ? beforeCtrls
-              .map(
-                (c) =>
-                  `${c.control_id} (${c.control_type}${
-                    c.deadline_value && c.deadline_unit
-                      ? `, ${c.deadline_value} ${c.deadline_unit}`
-                      : ''
-                  })`
-              )
-              .join('; ')
-          : beforeObs.length > 0
-            ? `Governed by ${beforeObs.map((o) => o.obligation_id).join(', ')}`
-            : comp.defaultBaseline;
+      const beforeSummary = formatComponentStateSummary(
+        beforeCtrls,
+        beforeObs,
+        comp.defaultBaseline
+      );
 
-      let afterSummary =
-        afterCtrls.length > 0
-          ? afterCtrls
-              .map(
-                (c) =>
-                  `${c.control_id} (${c.control_type}${
-                    c.deadline_value && c.deadline_unit
-                      ? `, ${c.deadline_value} ${c.deadline_unit}`
-                      : ''
-                  })`
-              )
-              .join('; ')
-          : afterObs.length > 0
-            ? `Governed by ${afterObs.map((o) => o.obligation_id).join(', ')}`
-            : comp.defaultBaseline;
+      let afterSummary = formatComponentStateSummary(
+        afterCtrls,
+        afterObs,
+        comp.defaultBaseline
+      );
 
       if (isAffected && !afterRun.architecturePublished) {
         afterSummary = `BLOCKED / WITHHELD by Mandatory-Rights Guard (${

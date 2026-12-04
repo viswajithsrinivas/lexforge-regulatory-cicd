@@ -562,8 +562,11 @@ export function buildDemoArchitectureControls(
           /eras|delet|retent/i.test(s.originalText))
     );
 
+    const amendSnippet = matchingAmendedSec
+      ? extractExactSnippetFromSection(matchingAmendedSec, ['amendment'])
+      : '';
+
     if (matchingAmendedSec) {
-      const amendSnippet = extractExactSnippetFromSection(matchingAmendedSec, ['amendment']);
       const snippetDeadline = amendSnippet
         ? extractDeadlineFromQuote(amendSnippet)
         : null;
@@ -597,17 +600,15 @@ export function buildDemoArchitectureControls(
       });
     }
 
-    if (matchingAmendedSec) {
-      const amendSnippet = extractExactSnippetFromSection(matchingAmendedSec, ['amendment']);
-      if (
-        amendSnippet &&
-        normalizeText(amendSnippet) !== normalizeText(right.verified_quote)
-      ) {
-        cites.push({
-          section_id: matchingAmendedSec.id,
-          exact_quote: amendSnippet,
-        });
-      }
+    if (
+      matchingAmendedSec &&
+      amendSnippet &&
+      normalizeText(amendSnippet) !== normalizeText(right.verified_quote)
+    ) {
+      cites.push({
+        section_id: matchingAmendedSec.id,
+        exact_quote: amendSnippet,
+      });
     }
 
     if (cites.length === 0 && sourceSec) {
@@ -646,16 +647,15 @@ export function buildDemoArchitectureControls(
       const amendCtrl: ArchitectureControl = {
         control_id: `CTRL-AMEND-${aIdx + 1}`,
         right_id:
-          validRights[0]?.right_id || 'cross_border_amendment_guard',
+          validRights.length > 0
+            ? `amendment_${sec.id}`
+            : 'cross_border_amendment_guard',
         control_type: 'cross_border_transfer_safeguard',
         description: `SIMULATION, NOT ENACTED LAW — Enforces hypothetical ${sec.framework} ${sec.sectionRef} requirements (${snippet.slice(0, 120)}${snippet.length > 120 ? '...' : ''}).`,
         deadline_value: amendedDeadline ? amendedDeadline.value : null,
         deadline_unit: amendedDeadline ? amendedDeadline.unit : null,
         cites: [{ section_id: sec.id, exact_quote: snippet }],
       };
-      if (validRights.length > 0) {
-        amendCtrl.right_id = `amendment_${sec.id}`;
-      }
       amendCtrl.linked_components = deriveControlLinkages(amendCtrl);
       controls.push(amendCtrl);
     }

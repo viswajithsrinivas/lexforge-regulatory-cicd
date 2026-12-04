@@ -185,8 +185,8 @@ export function buildLegalDnaGraph(
 
       // If process node already existed, elevate affected status if this obligation is affected
       if (isAffected) {
-        const existing = nodesMap.get(procId)!;
-        existing.isAffectedByAmendment = true;
+        const existing = nodesMap.get(procId);
+        if (existing) existing.isAffectedByAmendment = true;
       }
 
       addEdge({
@@ -452,6 +452,32 @@ export function buildLegalDnaGraph(
   };
 }
 
+function collectDirectionalLineage(
+  edges: LegalDnaEdgeData[],
+  startNodeId: string,
+  direction: 'upstream' | 'downstream',
+  nodeIds: Set<string>,
+  edgeIds: Set<string>
+): void {
+  const queue = [startNodeId];
+  const visited = new Set<string>([startNodeId]);
+
+  while (queue.length > 0) {
+    const curr = queue.shift()!;
+    for (const e of edges) {
+      const matches = direction === 'upstream' ? e.target === curr : e.source === curr;
+      if (!matches) continue;
+      const nextId = direction === 'upstream' ? e.source : e.target;
+      edgeIds.add(e.id);
+      nodeIds.add(nextId);
+      if (!visited.has(nextId)) {
+        visited.add(nextId);
+        queue.push(nextId);
+      }
+    }
+  }
+}
+
 /**
  * Given a selected node ID, walks BOTH upstream (towards `provision`) and downstream
  * (towards `verification_test`) along directed edges so clicking any node highlights the
@@ -472,39 +498,8 @@ export function findConnectedLineageChain(
   const nodeIds = new Set<string>([selectedNodeId]);
   const edgeIds = new Set<string>();
 
-  // Walk upstream (reverse edges)
-  const upQueue = [selectedNodeId];
-  const upVisited = new Set<string>([selectedNodeId]);
-  while (upQueue.length > 0) {
-    const curr = upQueue.shift()!;
-    for (const e of edges) {
-      if (e.target === curr) {
-        edgeIds.add(e.id);
-        nodeIds.add(e.source);
-        if (!upVisited.has(e.source)) {
-          upVisited.add(e.source);
-          upQueue.push(e.source);
-        }
-      }
-    }
-  }
-
-  // Walk downstream (forward edges)
-  const downQueue = [selectedNodeId];
-  const downVisited = new Set<string>([selectedNodeId]);
-  while (downQueue.length > 0) {
-    const curr = downQueue.shift()!;
-    for (const e of edges) {
-      if (e.source === curr) {
-        edgeIds.add(e.id);
-        nodeIds.add(e.target);
-        if (!downVisited.has(e.target)) {
-          downVisited.add(e.target);
-          downQueue.push(e.target);
-        }
-      }
-    }
-  }
+  collectDirectionalLineage(edges, selectedNodeId, 'upstream', nodeIds, edgeIds);
+  collectDirectionalLineage(edges, selectedNodeId, 'downstream', nodeIds, edgeIds);
 
   return { nodeIds, edgeIds };
 }

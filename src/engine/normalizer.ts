@@ -88,6 +88,40 @@ export interface ParsedDeadline {
   hoursEquivalent: number;
 }
 
+export function convertDeadlineToHours(
+  value: number | null,
+  unit: 'minutes' | 'hours' | 'days' | null
+): number | null {
+  if (value === null || unit === null || !Number.isFinite(value) || value <= 0) {
+    return null;
+  }
+  if (unit === 'minutes') return value / 60;
+  if (unit === 'hours') return value;
+  if (unit === 'days') return value * 24;
+  return null;
+}
+
+function parseDeadlineMatch(rawValue: string, rawUnit: string): ParsedDeadline | null {
+  const value = Number(rawValue);
+  if (!Number.isFinite(value) || value <= 0) return null;
+
+  const unit: ParsedDeadline['unit'] = rawUnit.startsWith('minute')
+    ? 'minutes'
+    : rawUnit.startsWith('hour')
+      ? 'hours'
+      : 'days';
+
+  const hoursEquivalent = convertDeadlineToHours(value, unit);
+  if (hoursEquivalent === null) return null;
+
+  return {
+    raw: `${value} ${unit}`,
+    value,
+    unit,
+    hoursEquivalent,
+  };
+}
+
 /**
  * Extracts a numeric statutory deadline ONLY if the quote itself explicitly contains one.
  * Returns null if no concrete numeric timeframe appears in the quote.
@@ -99,32 +133,7 @@ export function extractDeadlineFromQuote(quote: string): ParsedDeadline | null {
   const match = normalized.match(
     /\b(\d+(?:\.\d+)?)\s+(minute|minutes|hour|hours|day|days)\b/
   );
-  if (!match) return null;
-
-  const value = Number(match[1]);
-  if (!Number.isFinite(value) || value <= 0) return null;
-
-  const unitRaw = match[2];
-  let unit: 'minutes' | 'hours' | 'days' = 'hours';
-  let hoursEquivalent = value;
-
-  if (unitRaw.startsWith('minute')) {
-    unit = 'minutes';
-    hoursEquivalent = value / 60;
-  } else if (unitRaw.startsWith('hour')) {
-    unit = 'hours';
-    hoursEquivalent = value;
-  } else if (unitRaw.startsWith('day')) {
-    unit = 'days';
-    hoursEquivalent = value * 24;
-  }
-
-  return {
-    raw: `${value} ${unit}`,
-    value,
-    unit,
-    hoursEquivalent,
-  };
+  return match ? parseDeadlineMatch(match[1], match[2]) : null;
 }
 
 /**
@@ -137,42 +146,10 @@ export function extractAllDeadlinesFromText(text: string): ParsedDeadline[] {
   const results: ParsedDeadline[] = [];
   let match: RegExpExecArray | null;
   while ((match = regex.exec(normalized)) !== null) {
-    const value = Number(match[1]);
-    if (!Number.isFinite(value) || value <= 0) continue;
-    const unitRaw = match[2];
-    let unit: 'minutes' | 'hours' | 'days' = 'hours';
-    let hoursEquivalent = value;
-    if (unitRaw.startsWith('minute')) {
-      unit = 'minutes';
-      hoursEquivalent = value / 60;
-    } else if (unitRaw.startsWith('hour')) {
-      unit = 'hours';
-      hoursEquivalent = value;
-    } else if (unitRaw.startsWith('day')) {
-      unit = 'days';
-      hoursEquivalent = value * 24;
-    }
-    results.push({
-      raw: `${value} ${unit}`,
-      value,
-      unit,
-      hoursEquivalent,
-    });
+    const parsed = parseDeadlineMatch(match[1], match[2]);
+    if (parsed) results.push(parsed);
   }
   return results;
-}
-
-export function convertDeadlineToHours(
-  value: number | null,
-  unit: 'minutes' | 'hours' | 'days' | null
-): number | null {
-  if (value === null || unit === null || !Number.isFinite(value) || value <= 0) {
-    return null;
-  }
-  if (unit === 'minutes') return value / 60;
-  if (unit === 'hours') return value;
-  if (unit === 'days') return value * 24;
-  return null;
 }
 
 export interface CorpusSplitMetadata {

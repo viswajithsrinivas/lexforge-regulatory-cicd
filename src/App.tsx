@@ -48,6 +48,12 @@ import { InjectAmendmentModal } from './components/InjectAmendmentModal';
 
 export default function App() {
   const initialAnalysis = useMemo(() => loadPersistedAnalysis(), []);
+  const initialCorpus = useMemo<CorpusSection[]>(() => {
+    const persisted = loadPersistedCorpus();
+    return persisted && persisted.length > 0
+      ? persisted
+      : createDemoCorpusSections();
+  }, []);
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('pipeline');
   const [mode, setMode] = useState<'demo' | 'live'>(
@@ -59,25 +65,15 @@ export default function App() {
       : DEMO_SCENARIO_PROMPT
   );
 
-  const [corpus, setCorpus] = useState<CorpusSection[]>(() => {
-    const persisted = loadPersistedCorpus();
-    return persisted && persisted.length > 0
-      ? persisted
-      : createDemoCorpusSections();
-  });
+  const [corpus, setCorpus] = useState<CorpusSection[]>(initialCorpus);
 
   const [rightsRegistry, setRightsRegistry] = useState<RightRegistryEntry[]>(() => {
-    const persistedCorpus = loadPersistedCorpus();
-    const activeCorpus =
-      persistedCorpus && persistedCorpus.length > 0
-        ? persistedCorpus
-        : createDemoCorpusSections();
     const persistedRights = loadPersistedRights();
     const baseRights =
       persistedRights && persistedRights.length > 0
         ? persistedRights
         : createInitialRightsRegistry();
-    return baseRights.map((r) => evaluateRightRegistryEntry(r, activeCorpus));
+    return baseRights.map((r) => evaluateRightRegistryEntry(r, initialCorpus));
   });
 
   const [savedAmendments, setSavedAmendments] = useState<SavedAmendmentRecord[]>(
@@ -160,61 +156,58 @@ export default function App() {
     []
   );
 
+  const applyCorpusUpdate = useCallback(
+    (updater: (prev: CorpusSection[]) => CorpusSection[]) => {
+      const next = updater(corpus);
+      setCorpus(next);
+      setRightsRegistry((curr) => reevaluateAllRights(next, curr));
+    },
+    [corpus, reevaluateAllRights]
+  );
+
   const handleLoadDemoCorpus = useCallback(() => {
     setPipelineError(null);
     const freshDemo = createDemoCorpusSections();
-    setCorpus((prev) => {
+    applyCorpusUpdate((prev) => {
       const userOnly = prev.filter((s) => s.sourceType === 'user');
       const existingDemoMap = new Map(
         prev.filter((s) => s.sourceType === 'demo').map((s) => [s.id, s])
       );
       const mergedDemo = freshDemo.map((d) => existingDemoMap.get(d.id) || d);
-      const next = [...mergedDemo, ...userOnly];
-      setRightsRegistry((curr) => reevaluateAllRights(next, curr));
-      return next;
+      return [...mergedDemo, ...userOnly];
     });
-  }, [reevaluateAllRights]);
+  }, [applyCorpusUpdate]);
 
   const handleUpdateSection = useCallback(
     (id: string, patch: Partial<CorpusSection>) => {
       setPipelineError(null);
-      setCorpus((prev) => {
-        const next = prev.map((sec) =>
-          sec.id === id ? { ...sec, ...patch } : sec
-        );
-        setRightsRegistry((curr) => reevaluateAllRights(next, curr));
-        return next;
-      });
+      applyCorpusUpdate((prev) =>
+        prev.map((sec) => (sec.id === id ? { ...sec, ...patch } : sec))
+      );
       if (patch.isSimulatedAmendment === false) {
         setSavedAmendments((prev) => prev.filter((a) => a.sectionId !== id));
       }
     },
-    [reevaluateAllRights]
+    [applyCorpusUpdate]
   );
 
   const handleAddUserSections = useCallback(
     (newSections: CorpusSection[]) => {
       setPipelineError(null);
-      setCorpus((prev) => {
-        const next = [...prev, ...newSections];
-        setRightsRegistry((curr) => reevaluateAllRights(next, curr));
-        return next;
-      });
+      applyCorpusUpdate((prev) => [...prev, ...newSections]);
     },
-    [reevaluateAllRights]
+    [applyCorpusUpdate]
   );
 
   const handleImportCorpusSections = useCallback(
     (importedSections: CorpusSection[]) => {
       setPipelineError(null);
-      setCorpus((prev) => {
+      applyCorpusUpdate((prev) => {
         const importedById = new Map(importedSections.map((s) => [s.id, s]));
         const updated = prev.map((existing) => importedById.get(existing.id) || existing);
         const existingIds = new Set(prev.map((s) => s.id));
         const newlyAdded = importedSections.filter((s) => !existingIds.has(s.id));
-        const next = [...updated, ...newlyAdded];
-        setRightsRegistry((curr) => reevaluateAllRights(next, curr));
-        return next;
+        return [...updated, ...newlyAdded];
       });
       const restoredAmendments: SavedAmendmentRecord[] = importedSections
         .filter((s) => s.isSimulatedAmendment && s.hypotheticalText)
@@ -234,19 +227,15 @@ export default function App() {
         });
       }
     },
-    [reevaluateAllRights]
+    [applyCorpusUpdate]
   );
 
   const handleDeleteUserSection = useCallback(
     (id: string) => {
-      setCorpus((prev) => {
-        const next = prev.filter((s) => s.id !== id);
-        setRightsRegistry((curr) => reevaluateAllRights(next, curr));
-        return next;
-      });
+      applyCorpusUpdate((prev) => prev.filter((s) => s.id !== id));
       setSavedAmendments((prev) => prev.filter((a) => a.sectionId !== id));
     },
-    [reevaluateAllRights]
+    [applyCorpusUpdate]
   );
 
   const handleAddRight = useCallback(
@@ -643,8 +632,6 @@ export default function App() {
             <RegulatoryShockwaveView
               runOutput={lastRunOutput}
               amendmentSimulation={amendmentSimulation}
-              corpus={corpus}
-              onGoToPipeline={() => setActiveTab('pipeline')}
               onOpenInjectAmendment={() => setIsInjectModalOpen(true)}
             />
           )}

@@ -89,7 +89,7 @@ function getStageStatusDisplay(status: PipelineStageStatus): {
 function formatIsoTime(iso: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
-  return d.toISOString().slice(11, 23);
+  return Number.isNaN(d.getTime()) ? '—' : d.toISOString().slice(11, 23);
 }
 
 export function PipelineView({
@@ -291,7 +291,10 @@ export function PipelineView({
         />
 
         {validationError && (
-          <div className="p-2.5 rounded border border-red-500/40 bg-red-500/10 text-xs text-red-300">
+          <div
+            role="alert"
+            className="p-2.5 rounded border border-red-500/40 bg-red-500/10 text-xs text-red-300"
+          >
             {validationError}
           </div>
         )}
@@ -404,14 +407,14 @@ export function PipelineView({
           <table className="w-full text-left text-xs border-collapse">
             <thead className="bg-[#080D19] text-slate-400 border-b border-slate-800">
               <tr>
-                <th className="py-2.5 px-3 font-medium">Stage</th>
-                <th className="py-2.5 px-3 font-medium">State</th>
-                <th className="py-2.5 px-3 font-medium">Start</th>
-                <th className="py-2.5 px-3 font-medium">End</th>
-                <th className="py-2.5 px-3 font-medium text-right">Duration</th>
-                <th className="py-2.5 px-3 font-medium text-right">Retries</th>
-                <th className="py-2.5 px-3 font-medium text-right">Verified / Blocked</th>
-                <th className="py-2.5 px-3 font-medium">Result Summary & Errors</th>
+                <th scope="col" className="py-2.5 px-3 font-medium">Stage</th>
+                <th scope="col" className="py-2.5 px-3 font-medium">State</th>
+                <th scope="col" className="py-2.5 px-3 font-medium">Start</th>
+                <th scope="col" className="py-2.5 px-3 font-medium">End</th>
+                <th scope="col" className="py-2.5 px-3 font-medium text-right">Duration</th>
+                <th scope="col" className="py-2.5 px-3 font-medium text-right">Retries</th>
+                <th scope="col" className="py-2.5 px-3 font-medium text-right">Verified / Blocked</th>
+                <th scope="col" className="py-2.5 px-3 font-medium">Result Summary & Errors</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/80">
@@ -678,6 +681,8 @@ export function PipelineView({
           </span>
         </div>
         <div
+          role="log"
+          aria-label="Execution and verification log"
           data-testid="execution-log"
           className="max-h-72 overflow-y-auto bg-[#070B14] p-3 font-mono text-[11px] space-y-1.5"
         >

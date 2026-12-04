@@ -66,6 +66,17 @@ export function InjectAmendmentModal({
     }
   }, [isOpen, initialSectionId]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isRunning) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isRunning, onClose]);
+
   if (!isOpen) return null;
 
   const handleSectionChange = (nextId: string) => {
@@ -269,7 +280,10 @@ export function InjectAmendmentModal({
               )}
 
               {formError && (
-                <div className="p-2.5 rounded border border-red-500/40 bg-red-500/10 text-xs text-red-300">
+                <div
+                  role="alert"
+                  className="p-2.5 rounded border border-red-500/40 bg-red-500/10 text-xs text-red-300"
+                >
                   {formError}
                 </div>
               )}

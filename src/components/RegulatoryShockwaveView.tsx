@@ -31,7 +31,6 @@ import {
 import type {
   AmendmentSimulationResult,
   ArchitectureComponentId,
-  CorpusSection,
   PipelineRunOutput,
   ShockwaveComponentState,
 } from '../types/lexforge';
@@ -41,8 +40,6 @@ import { AmendmentDiffPanel } from './AmendmentDiffPanel';
 interface RegulatoryShockwaveViewProps {
   runOutput: PipelineRunOutput | null;
   amendmentSimulation: AmendmentSimulationResult | null;
-  corpus: CorpusSection[];
-  onGoToPipeline: () => void;
   onOpenInjectAmendment: () => void;
 }
 
@@ -177,11 +174,11 @@ export function RegulatoryShockwaveView({
     return analysis.components.map((comp) => {
       const canonical = CANONICAL_ARCHITECTURE_COMPONENTS.find(
         (c) => c.id === comp.componentId
-      )!;
+      );
       return {
         id: comp.componentId,
         type: 'shockwaveComponent',
-        position: canonical.position,
+        position: canonical?.position ?? { x: 0, y: 0 },
         data: {
           component: comp,
           isSelected: !selectedEdgeId && comp.componentId === effectiveSelectedCompId,
@@ -427,22 +424,30 @@ export function RegulatoryShockwaveView({
           <table className="w-full min-w-[900px] text-left text-xs border-collapse">
             <thead className="bg-[#080D19] text-slate-400 border-b border-slate-800">
               <tr>
-                <th className="py-2.5 px-3 font-medium">Software Component</th>
-                <th className="py-2.5 px-3 font-medium">Shockwave Status</th>
-                <th className="py-2.5 px-3 font-medium">Before (Baseline Enacted Corpus)</th>
-                <th className="py-2.5 px-3 font-medium">After (Hypothetical Amendment State)</th>
-                <th className="py-2.5 px-3 font-medium">Analysis Linkage Explanation</th>
+                <th scope="col" className="py-2.5 px-3 font-medium">Software Component</th>
+                <th scope="col" className="py-2.5 px-3 font-medium">Shockwave Status</th>
+                <th scope="col" className="py-2.5 px-3 font-medium">Before (Baseline Enacted Corpus)</th>
+                <th scope="col" className="py-2.5 px-3 font-medium">After (Hypothetical Amendment State)</th>
+                <th scope="col" className="py-2.5 px-3 font-medium">Analysis Linkage Explanation</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/80">
               {analysis.components.map((comp) => (
                 <tr
                   key={comp.componentId}
+                  tabIndex={0}
                   onClick={() => {
                     setSelectedEdgeId(null);
                     setSelectedComponentId(comp.componentId);
                   }}
-                  className="hover:bg-slate-800/30 cursor-pointer align-top"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedEdgeId(null);
+                      setSelectedComponentId(comp.componentId);
+                    }
+                  }}
+                  className="hover:bg-slate-800/30 cursor-pointer align-top focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-400"
                 >
                   <td className="py-3 px-3 font-medium text-slate-100 whitespace-nowrap">
                     {comp.label}

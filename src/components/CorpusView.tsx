@@ -124,17 +124,21 @@ export function CorpusView({
       setJsonStatus({ type: 'error', message: 'JSON file exceeds 5 MB limit.' });
       return;
     }
-    const text = await file.text();
-    const result = parseCorpusFromJson(text);
-    if (!result.ok) {
-      setJsonStatus({ type: 'error', message: result.error });
-      return;
+    try {
+      const text = await file.text();
+      const result = parseCorpusFromJson(text);
+      if (!result.ok) {
+        setJsonStatus({ type: 'error', message: result.error });
+        return;
+      }
+      onImportCorpusSections(result.sections);
+      setJsonStatus({
+        type: 'success',
+        message: `Imported ${result.sections.length} section(s) from JSON and persisted to browser storage.`,
+      });
+    } catch {
+      setJsonStatus({ type: 'error', message: 'Failed to read selected JSON file.' });
     }
-    onImportCorpusSections(result.sections);
-    setJsonStatus({
-      type: 'success',
-      message: `Imported ${result.sections.length} section(s) from JSON and persisted to browser storage.`,
-    });
   };
 
   const startEditing = (sec: CorpusSection) => {
@@ -146,15 +150,15 @@ export function CorpusView({
   };
 
   const saveEdit = (sec: CorpusSection) => {
-    const trimmed = draftText;
-    const normalized = normalizeText(trimmed);
+    const rawText = draftText;
+    const normalized = normalizeText(rawText);
     onUpdateSection(sec.id, {
-      originalText: trimmed,
+      originalText: rawText,
       normalizedText: normalized,
       publicationDate: draftPubDate.trim() || 'Not entered',
       commencementStatus: draftCommStatus.trim() || 'Not entered',
       effectiveDate: draftEffectiveDate.trim() || 'Not entered',
-      status: trimmed.trim().length > 0 ? 'READY' : 'NEEDS OFFICIAL TEXT',
+      status: rawText.trim().length > 0 ? 'READY' : 'NEEDS OFFICIAL TEXT',
     });
     setEditingId(null);
   };
@@ -168,10 +172,14 @@ export function CorpusView({
       setUploadError('File exceeds 2 MB limit.');
       return;
     }
-    const text = await file.text();
-    setUserRawText(text);
-    if (!userInstrument.trim()) {
-      setUserInstrument(file.name.replace(/\.[^/.]+$/, ''));
+    try {
+      const text = await file.text();
+      setUserRawText(text);
+      if (!userInstrument.trim()) {
+        setUserInstrument(file.name.replace(/\.[^/.]+$/, ''));
+      }
+    } catch {
+      setUploadError('Failed to read uploaded file.');
     }
   };
 
@@ -300,6 +308,7 @@ export function CorpusView({
 
       {jsonStatus && (
         <div
+          role={jsonStatus.type === 'error' ? 'alert' : 'status'}
           data-testid="corpus-json-status"
           className={`p-3 rounded-lg border text-xs ${
             jsonStatus.type === 'success'
@@ -474,12 +483,18 @@ export function CorpusView({
           </div>
 
           {uploadError && (
-            <div className="p-2.5 rounded border border-red-500/40 bg-red-500/10 text-xs text-red-300">
+            <div
+              role="alert"
+              className="p-2.5 rounded border border-red-500/40 bg-red-500/10 text-xs text-red-300"
+            >
               {uploadError}
             </div>
           )}
           {uploadSuccess && (
-            <div className="p-2.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-300">
+            <div
+              role="status"
+              className="p-2.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-300"
+            >
               {uploadSuccess}
             </div>
           )}
@@ -586,7 +601,7 @@ export function CorpusView({
                           <a
                             href={sec.officialSourceUrl}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300 underline"
                           >
                             <span>Official Source</span>
@@ -601,6 +616,7 @@ export function CorpusView({
                     {isReady && (
                       <button
                         type="button"
+                        aria-expanded={isComparing}
                         onClick={() =>
                           setCompareId(isComparing ? null : sec.id)
                         }
@@ -614,6 +630,7 @@ export function CorpusView({
 
                     <button
                       type="button"
+                      aria-expanded={isEditing}
                       onClick={() =>
                         isEditing ? setEditingId(null) : startEditing(sec)
                       }
